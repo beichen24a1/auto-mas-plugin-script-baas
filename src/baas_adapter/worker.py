@@ -7,7 +7,10 @@ from pathlib import Path
 from auto_mas_core import AutoProxyWorker, TaskUserItem, UserEntry, UserExpander
 from auto_mas_core.host.core import History
 from auto_mas_core.host.core_history import HistorySaveError
+from auto_mas_core.host.core_notify_report import render_user_result_text
+from auto_mas_core.host.models_notification_report import UserReportText
 from auto_mas_core.host.models_schema import HistoryWrite
+from auto_mas_core.notify import Notify, NotifyPayload, TaskResultReport
 from auto_mas_core.utils import ProcessRunner, get_logger
 
 from .config import BAASConfig, BAASUserConfig
@@ -122,6 +125,55 @@ async def run_baas(config: BAASConfig, user: BAASUserConfig, stages: list[str]) 
     return f"BAAS {user.job.task.strip() or '日程'}完成"
 
 
+async def send_account_result(user_config, task_info, name, status, message) -> None:
+    """Route the sanitized BAAS result through existing host notification policy."""
+    outcome = {
+        "success": "完成",
+        "skipped": "跳过",
+        "cancelled": "已取消",
+        "error": "异常",
+    }[status]
+    payload = NotifyPayload(title=f"BAAS · {name} · {outcome}", text=message)
+    try:
+        await Notify.push_statistics_report(
+            payload=payload, user_config=user_config, task_info=task_info
+        )
+    except Exception:
+        logger.warning("BAAS 账号结果通知发送失败")
+
+
+async def send_task_report(task_info, script_name, users, begin_time) -> None:
+    """Send the standard task-level report, distinct from account notifications."""
+    users = tuple(users)
+    if not users:
+        return
+    now = datetime.now().astimezone()
+    script_name = script_name or "BAAS"
+    report = TaskResultReport.from_message(
+        {
+            "title": "自动代理任务报告",
+            "script_name": script_name,
+            "start_time": begin_time,
+            "end_time": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "completed_count": sum(user.status == "完成" for user in users),
+            "uncompleted_count": sum(
+                user.status in {"异常", "等待", "已取消", "运行"} for user in users
+            ),
+            "result": render_user_result_text(
+                UserReportText(name=user.name, result=user.result) for user in users
+            ),
+        }
+    )
+    try:
+        await Notify.push_proxy_result(
+            title=f"{now:%m-%d} | {script_name}的自动代理任务报告",
+            report=report,
+            task_info=task_info,
+        )
+    except Exception:
+        logger.warning("BAAS 任务报告发送失败")
+
+
 class BAASWorker(AutoProxyWorker):
     async def show_progress(self, value: str) -> None:
         self.script_info.current.log = value
@@ -181,9 +233,29 @@ class BAASWorker(AutoProxyWorker):
             )
             logger.warning(f"BAAS {detail}")
             await self.show_progress(f"{message}，{detail}")
+        if isinstance(self.user_config, BAASUserConfig):
+            await send_account_result(
+                self.user_config,
+                self.task_info,
+                self.user_info.info.name,
+                status,
+                message,
+            )
 
 
 class BAASExpander(UserExpander[BAASConfig]):
+    def __init__(self, script, config, *, device=None):
+        super().__init__(script, config, device=device)
+        self.begin_time = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+    async def finish(self) -> None:
+        await send_task_report(
+            self.task_info,
+            self.script_info.info.name,
+            self.script_info.users.values(),
+            self.begin_time,
+        )
+
     def build_worker(
         self, user: TaskUserItem, config: UserEntry | None, *, device=None
     ) -> BAASWorker:

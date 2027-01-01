@@ -73,7 +73,7 @@ def test_declaration_and_form(pair):
     assert user._get_ui_hints()["job"][0]["component"] == "path"
     assert config._get_ui_hints()["runtime"][0]["path_extensions"] == ["exe"]
     assert user._ui_visibility("game", "game_id").name == "HIDE"
-    assert set(user._get_ui_hints()) == {"info", "job"}
+    assert set(user._get_ui_hints()) == {"info", "job", "notify"}
     assert set(config._get_ui_hints()) == {"info", "runtime"}
     assert (
         BAASUserConfig.model_validate(user.model_dump()).job.profile == user.job.profile
@@ -230,6 +230,8 @@ def test_host_lifecycle(monkeypatch, pair, outcome, expected):
     monkeypatch.setattr(worker.ProcessRunner, "run_process", process)
     history = AsyncMock()
     monkeypatch.setattr(worker, "History", NS(record=history))
+    notice = AsyncMock()
+    monkeypatch.setattr(worker.Notify, "push_statistics_report", notice)
     node = worker.TaskUserItem(info={"user_id": "account", "name": "demo"})
     root = NS(info=NS(status="running"), mode=TaskMode.AUTO_PROXY)
     script = NS(
@@ -250,6 +252,8 @@ def test_host_lifecycle(monkeypatch, pair, outcome, expected):
     history.assert_awaited_once()
     record = history.await_args.args[0]
     assert record.status == expected
+    notice.assert_awaited_once()
+    assert "sensitive" not in notice.await_args.kwargs["payload"].text
     assert "sensitive" not in record.logs
     assert bool(user.info.proxy_status) == (expected == "success")
     assert (
