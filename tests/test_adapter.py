@@ -73,7 +73,7 @@ def test_declaration_and_form(pair):
     assert user._get_ui_hints()["job"][0]["component"] == "path"
     assert config._get_ui_hints()["runtime"][0]["path_extensions"] == ["exe"]
     assert user._ui_visibility("game", "game_id").name == "HIDE"
-    assert set(user._get_ui_hints()) == {"info", "job", "notify"}
+    assert set(user._get_ui_hints()) == {"info", "job", "notify", "data"}
     assert set(config._get_ui_hints()) == {"info", "runtime"}
     assert (
         BAASUserConfig.model_validate(user.model_dump()).job.profile == user.job.profile

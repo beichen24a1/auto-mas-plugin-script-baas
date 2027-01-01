@@ -14,5 +14,16 @@
   "plugins.baas_adapter.config.job.task.label": "Task ID (blank for schedule)",
   "plugins.baas_adapter.config.runtime.find_installation.label": "Find installation",
   "plugins.baas_adapter.config.notify.label": "Account notifications",
-  "plugins.baas_adapter.config.notify.if_send_statistic.label": "Send account run result"
+  "plugins.baas_adapter.config.notify.if_send_statistic.label": "Send account run result",
+  "plugins.baas_adapter.config.info.notes.label": "Notes",
+  "plugins.baas_adapter.config.info.remained_day.label": "Remaining days",
+  "plugins.baas_adapter.config.info.if_script_before_task.label": "Run pre-task script",
+  "plugins.baas_adapter.config.info.script_before_task.label": "Pre-task script path",
+  "plugins.baas_adapter.config.info.if_script_after_task.label": "Run post-task script",
+  "plugins.baas_adapter.config.info.script_after_task.label": "Post-task script path",
+  "plugins.baas_adapter.config.data.label": "Run records",
+  "plugins.baas_adapter.config.data.last_proxy_date.label": "Last successful run date",
+  "plugins.baas_adapter.config.data.proxy_times.label": "Successful runs on recorded date",
+  "plugins.baas_adapter.config.runtime.daily_proxy_limit.label": "Daily run limit (scheduled tasks only)",
+  "plugins.baas_adapter.config.runtime.busy_attempts.label": "Pre-start busy attempts"
 }
