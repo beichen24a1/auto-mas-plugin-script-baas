@@ -175,7 +175,13 @@ class BAASConfig(ScriptEntry):
             default=90,
             ge=1,
             le=1440,
-            description="每个账号总运行时限（分钟，含等待及前置脚本）",
+            description="原生执行超时（分钟）",
+        )
+        hard_timeout_minutes: int = Field(
+            default=0,
+            ge=0,
+            le=9999,
+            description="账号总时限（分钟，0 为关闭），含准备、前置脚本和重试等待",
         )
         daily_proxy_limit: int = Field(
             default=0,

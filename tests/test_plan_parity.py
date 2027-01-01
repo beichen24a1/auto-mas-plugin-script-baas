@@ -135,3 +135,59 @@ async def test_selected_plan_preserves_profile_and_manual_task(monkeypatch, tmp_
     assert arguments[-3:] == ["fixture", "", "run"]
     assert user.job.task == "mail"
     assert node.status == "完成"
+
+    # The public SDK deletes the target and unbinds the account to the documented default.
+    plans.remove(uid)
+    await plans.commit()
+    await config_manager.flush()
+    assert plans.get(uid) is None
+    assert user.info.plan_id == "-"
+    assert user._ui_visibility("job", "task").name == "SHOW"
+    assert worker.effective_task(user, datetime.now().astimezone()) == "mail"
+    assert len(calls) == 1
+    saved = config_io.read_dict_file(store)["data"][str(script_id)]["users"]["data"][
+        str(account_id)
+    ]
+    assert saved["info"]["plan_id"] == "-"
+
+
+@pytest.mark.asyncio
+async def test_wrong_type_plan_residual_does_not_run_native(monkeypatch, tmp_path):
+    from auto_mas_core import PlanEntry
+
+    class UnrelatedPlan(PlanEntry):
+        pass
+
+    plans = Config.PlanConfig
+    if plans.activation_state.name == "INACTIVE":
+        plans.register_initial_type(UnrelatedPlan)
+        await plans.activate()
+    else:
+        plans.add_type(UnrelatedPlan)
+        await plans.commit()
+    uid = plans.add(UnrelatedPlan, payload={})
+    await plans.commit()
+    assert isinstance(plans.get(uid), UnrelatedPlan)
+    exe, profile = fake_installation(tmp_path)
+    config = BAASConfig(runtime={"executable": exe})
+    # Deliberately inactive residual: SDK activation normally normalizes wrong type to '-'.
+    user = BAASUserConfig(
+        info={"plan_id": str(uid), "remained_day": 3},
+        job={"profile": profile, "task": "mail"},
+    )
+    with pytest.raises(ValueError):
+        worker.effective_task(user, datetime.now().astimezone())
+    native = AsyncMock(return_value="must not run")
+    history = AsyncMock()
+    monkeypatch.setattr(worker, "run_baas", native)
+    monkeypatch.setattr(worker.History, "record", history)
+    monkeypatch.setattr(worker.Notify, "push_statistics_report", AsyncMock())
+    inst, node = task_worker(config, user, is_queue=False)
+    await inst.run()
+    native.assert_not_awaited()
+    assert history.await_args.args[0].status == "error"
+    assert user.info.remained_day == 3 and user.data.proxy_times == 0
+    activated = BAASUserConfig.build(info={"plan_id": str(uid)}, job={"task": "mail"})
+    await activated.activate()
+    assert activated.info.plan_id == "-"
+    assert worker.effective_task(activated, datetime.now().astimezone()) == "mail"

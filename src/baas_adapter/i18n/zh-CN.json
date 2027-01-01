@@ -7,7 +7,7 @@
   "plugins.baas_adapter.config.info.tags.label": "账号标签",
   "plugins.baas_adapter.config.runtime.label": "BAAS Tauri",
   "plugins.baas_adapter.config.runtime.executable.label": "BAAS 主程序（baas-tauri.exe）",
-  "plugins.baas_adapter.config.runtime.timeout_minutes.label": "账号超时（分钟）",
+  "plugins.baas_adapter.config.runtime.timeout_minutes.label": "原生执行超时（分钟）",
   "plugins.baas_adapter.config.runtime.check_only.label": "仅检查配置，不启动游戏",
   "plugins.baas_adapter.config.job.label": "BAAS 任务",
   "plugins.baas_adapter.config.job.profile.label": "配置档（config.json）",
@@ -66,5 +66,6 @@
   "plugins.baas_adapter.plan.config.day_28.label": "第28日",
   "plugins.baas_adapter.plan.config.day_29.label": "第29日",
   "plugins.baas_adapter.plan.config.day_30.label": "第30日",
-  "plugins.baas_adapter.plan.config.day_31.label": "第31日"
+  "plugins.baas_adapter.plan.config.day_31.label": "第31日",
+  "plugins.baas_adapter.config.runtime.hard_timeout_minutes.label": "账号总时限（分钟，0 为关闭）"
 }

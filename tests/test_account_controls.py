@@ -220,6 +220,7 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
             "executable": exe,
             "check_only": scenario == "check",
             "busy_attempts": 2,
+            "hard_timeout_minutes": 120,
         }
     )
     user = BAASUserConfig(
@@ -233,7 +234,13 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
         job={"profile": profile},
     )
     history = AsyncMock()
-    hooks = AsyncMock(return_value=True)
+
+    async def execute_hook(*args, **kwargs):
+        if scenario == "timeout" and hooks.await_count == 2:
+            await asyncio.sleep(0.03)
+        return True
+
+    hooks = AsyncMock(side_effect=execute_hook)
     notify = AsyncMock()
     monkeypatch.setattr(worker, "execute_script_task", hooks)
     monkeypatch.setattr(worker.History, "record", history)
@@ -369,3 +376,52 @@ async def test_account_commit_failure_preserves_native_evidence_without_double_d
     assert notify.await_args.kwargs["payload"].text == record.message
     assert isinstance(inst.error, RuntimeError)
     assert node.status == "异常"
+
+
+def test_independent_native_and_total_timeout_bounds():
+    from pydantic import ValidationError
+
+    cfg = BAASConfig()
+    assert cfg.runtime.timeout_minutes == 90
+    assert cfg.runtime.hard_timeout_minutes == 0
+    assert (
+        BAASConfig(runtime={"hard_timeout_minutes": 9999}).runtime.hard_timeout_minutes
+        == 9999
+    )
+    for invalid in (-1, 10000):
+        with pytest.raises(ValidationError):
+            BAASConfig(runtime={"hard_timeout_minutes": invalid})
+    for invalid in (0, 1441):
+        with pytest.raises(ValidationError):
+            BAASConfig(runtime={"timeout_minutes": invalid})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hard,expected", [(0, None), (120, 7200), (9999, 599940)])
+async def test_independent_native_and_total_deadline(
+    monkeypatch, tmp_path, hard, expected
+):
+    exe, profile = fake_installation(tmp_path)
+    config = BAASConfig(runtime={"executable": exe, "hard_timeout_minutes": hard})
+    user = BAASUserConfig(job={"profile": profile})
+    outer, native = [], []
+
+    def timer(seconds):
+        outer.append(seconds)
+        return asyncio.timeout(None)
+
+    async def process(exe, *args, **kwargs):
+        native.append(kwargs["timeout"])
+        kwargs["on_output"](
+            "stdout", "MAS_BAAS:imports\nMAS_BAAS:profile\nMAS_BAAS:done\n"
+        )
+        return NS(returncode=0)
+
+    monkeypatch.setattr(worker, "account_timeout", timer)
+    monkeypatch.setattr(worker.ProcessRunner, "run_process", process)
+    monkeypatch.setattr(worker.History, "record", AsyncMock())
+    monkeypatch.setattr(worker.Notify, "push_statistics_report", AsyncMock())
+    inst, _ = task_worker(config, user, is_queue=False)
+    await inst.run()
+    assert outer == [expected]
+    assert native == [5400]

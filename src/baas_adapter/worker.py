@@ -265,7 +265,9 @@ class BAASWorker(AutoProxyWorker):
             ):
                 status, self.message = "跳过", "今日代理次数已达上限，跳过该账号"
             else:
-                deadline = account_timeout(config.runtime.timeout_minutes * 60)
+                deadline = account_timeout(
+                    config.runtime.hard_timeout_minutes * 60 or None
+                )
                 try:
                     async with deadline:
                         selected_task = effective_task(self.user_config, self.started)
