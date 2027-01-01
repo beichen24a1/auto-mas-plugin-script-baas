@@ -208,7 +208,9 @@ async def test_daily_limit_persisted_in_actual_host_account(monkeypatch, tmp_pat
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("scenario", ["timeout", "cancel", "check", "success"])
+@pytest.mark.parametrize(
+    "scenario", ["timeout", "cancel", "check", "success", "after_only"]
+)
 async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scenario):
     exe, profile = fake_installation(tmp_path)
     hook = tmp_path / "hook.cmd"
@@ -223,7 +225,7 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
     user = BAASUserConfig(
         info={
             "remained_day": 3,
-            "if_script_before_task": True,
+            "if_script_before_task": scenario != "after_only",
             "script_before_task": hook,
             "if_script_after_task": True,
             "script_after_task": hook,
@@ -242,7 +244,7 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
             await asyncio.Event().wait()
         if scenario == "cancel":
             raise asyncio.CancelledError()
-        return "done" if scenario == "success" else "checked"
+        return "done" if scenario in ("success", "after_only") else "checked"
 
     monkeypatch.setattr(worker, "run_baas", AsyncMock(side_effect=native))
     if scenario == "timeout":
@@ -255,9 +257,9 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
             await inst.run()
     else:
         await inst.run()
-    assert hooks.await_count == (0 if scenario == "check" else 2)
-    assert user.info.remained_day == (2 if scenario == "success" else 3)
-    assert user.data.proxy_times == (1 if scenario == "success" else 0)
+    assert hooks.await_count == ({"check": 0, "after_only": 1}.get(scenario, 2))
+    assert user.info.remained_day == (2 if scenario in ("success", "after_only") else 3)
+    assert user.data.proxy_times == (1 if scenario in ("success", "after_only") else 0)
     assert (
         history.await_args.args[0].status
         == {
@@ -265,6 +267,7 @@ async def test_hooks_single_pair_and_account_timeout(monkeypatch, tmp_path, scen
             "cancel": "cancelled",
             "check": "skipped",
             "success": "success",
+            "after_only": "success",
         }[scenario]
     )
     notify.assert_awaited_once()

@@ -5,6 +5,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal
+from uuid import UUID
 
 from auto_mas_core import (
     AccountGameBinding,
@@ -18,16 +19,19 @@ from auto_mas_core import (
     Trigger,
     UserEntry,
     collection,
+    select,
     trigger,
     trigger_field,
     ui,
     ui_visibility,
 )
-from auto_mas_core.host.config import UiVisibility, legacy, tz
+from auto_mas_core.host.config import UiVisibility, legacy, ref, tz
 from auto_mas_core.host.config_types import STANDARD_BLOCKED_DIRS, path_policy
 from auto_mas_core.host.models_config_shared import none_as
 from auto_mas_core.host.utils import UTC4
 from pydantic import Field
+
+from .plan import BAASPlanConfig
 
 
 class BAASUserConfig(UserEntry):
@@ -36,6 +40,11 @@ class BAASUserConfig(UserEntry):
         config_path: Annotated[str, ui(visibility=UiVisibility.HIDE)] = ""
         if_quick_config: Annotated[bool, ui(visibility=UiVisibility.HIDE)] = False
 
+        plan_id: Annotated[
+            UUID | str,
+            select(endpoint="/api/plugin/options/plans"),
+            ref("PlanConfig", default="-", entry_types=(BAASPlanConfig,)),
+        ] = Field(default="-", description="BAAS 计划表（未选择时使用直接任务）")
         notes: Annotated[
             str, ui(widget="textarea"), legacy(group="Info", name="Notes")
         ] = Field(default="", description="备注")
@@ -87,7 +96,7 @@ class BAASUserConfig(UserEntry):
         task: str = Field(
             default="",
             max_length=100,
-            description="留空运行日程，需在 BAAS 设置完成后「退出 Baas」。单项填任务 ID，如 mail",
+            description="仅未选择计划表时使用。留空运行原生日程，需在 BAAS 设置完成后「退出 Baas」；单项填任务 ID，如 mail",
         )
 
     info: Account = Field(default_factory=Account, description="账号信息")
@@ -131,9 +140,9 @@ class BAASUserConfig(UserEntry):
             tags.append(TagItem(text=f"备注：{self.info.notes[:20]}", color="blue"))
         return tags
 
-    @ui_visibility("info.plan_id")
-    def hide_plan(self):
-        return UiVisibility.HIDE
+    @ui_visibility("job.task")
+    def direct_task_visibility(self):
+        return UiVisibility.SHOW if self.info.plan_id == "-" else UiVisibility.DISABLE
 
     game: Annotated[AccountGameBinding, ui(visibility=UiVisibility.HIDE)] = Field(
         default_factory=AccountGameBinding

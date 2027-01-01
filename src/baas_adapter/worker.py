@@ -6,7 +6,7 @@ from asyncio import timeout as account_timeout
 from datetime import datetime
 from pathlib import Path
 
-from auto_mas_core import AutoProxyWorker, TaskUserItem, UserEntry, UserExpander
+from auto_mas_core import AutoProxyWorker, Config, TaskUserItem, UserEntry, UserExpander
 from auto_mas_core.host.core import History
 from auto_mas_core.host.core_history import HistorySaveError
 from auto_mas_core.host.core_notify_report import render_user_result_text
@@ -17,6 +17,7 @@ from auto_mas_core.notify import Notify, NotifyPayload, TaskResultReport
 from auto_mas_core.utils import ProcessRunner, get_logger
 
 from .config import BAASConfig, BAASUserConfig
+from .plan import BAASPlanConfig
 
 logger = get_logger("BAAS")
 BRIDGE = Path(__file__).with_name("bridge.py").resolve()
@@ -42,7 +43,18 @@ class BAASBusyError(ValueError):
     """Bridge proved installation was busy before native execution began."""
 
 
-def command(config: BAASConfig, user: BAASUserConfig) -> tuple[Path, list[str]]:
+def effective_task(user: BAASUserConfig, now: datetime) -> str:
+    if user.info.plan_id == "-":
+        return user.job.task.strip()
+    plan = Config.PlanConfig.get(user.info.plan_id)
+    if not isinstance(plan, BAASPlanConfig):
+        raise ValueError("所选 BAAS 计划表不存在或类型不匹配，请重新选择")
+    return plan.task_for(now)
+
+
+def command(
+    config: BAASConfig, user: BAASUserConfig, *, task: str | None = None
+) -> tuple[Path, list[str]]:
     exe = config.runtime.executable
     file = user.job.profile
     if (
@@ -76,7 +88,7 @@ def command(config: BAASConfig, user: BAASUserConfig) -> tuple[Path, list[str]]:
     events = profile / "event.json"
     if not events.is_file() or events.resolve() != base / profile.name / "event.json":
         raise ValueError("配置档缺少有效的 event.json，请先在 BAAS 保存日程")
-    task = user.job.task.strip()
+    task = user.job.task.strip() if task is None else task.strip()
     if task and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", task):
         raise ValueError("单项任务请填写英文任务 ID，例如 mail")
     return python, [
@@ -92,8 +104,14 @@ def command(config: BAASConfig, user: BAASUserConfig) -> tuple[Path, list[str]]:
     ]
 
 
-async def run_baas(config: BAASConfig, user: BAASUserConfig, stages: list[str]) -> str:
-    python, args = command(config, user)
+async def run_baas(
+    config: BAASConfig,
+    user: BAASUserConfig,
+    stages: list[str],
+    *,
+    task: str | None = None,
+) -> str:
+    python, args = command(config, user, task=task)
     last = ""
     stage_start = len(stages)
 
@@ -132,14 +150,14 @@ async def run_baas(config: BAASConfig, user: BAASUserConfig, stages: list[str]) 
         )
     if config.runtime.check_only:
         return "BAAS 配置检查通过，未运行游戏"
-    return f"BAAS {user.job.task.strip() or '日程'}完成"
+    return f"BAAS {args[-2] or '日程'}完成"
 
 
-async def run_with_busy_retry(config, user, stages, *, progress):
+async def run_with_busy_retry(config, user, stages, *, progress, task=None):
     attempts = config.runtime.busy_attempts
     for attempt in range(1, attempts + 1):
         try:
-            return await run_baas(config, user, stages)
+            return await run_baas(config, user, stages, task=task)
         except BAASBusyError:
             if attempt >= attempts:
                 raise
@@ -236,9 +254,7 @@ class BAASWorker(AutoProxyWorker):
             if not isinstance(self.user_config, BAASUserConfig):
                 raise ValueError("请先创建 BAAS 账号并选择配置档")
             await self.show_progress(
-                "正在检查 BAAS 配置"
-                if config.runtime.check_only
-                else f"正在运行 BAAS {self.user_config.job.task.strip() or '日程'}"
+                "正在检查 BAAS 配置" if config.runtime.check_only else "准备运行 BAAS"
             )
             limit = config.runtime.daily_proxy_limit
             if (
@@ -252,18 +268,25 @@ class BAASWorker(AutoProxyWorker):
                 deadline = account_timeout(config.runtime.timeout_minutes * 60)
                 try:
                     async with deadline:
+                        selected_task = effective_task(self.user_config, self.started)
+                        await self.show_progress(
+                            "正在检查 BAAS 计划所选任务"
+                            if config.runtime.check_only
+                            else f"正在运行 BAAS {selected_task or '日程'}"
+                        )
                         if not config.runtime.check_only and (
                             self.user_config.info.if_script_before_task
                             or self.user_config.info.if_script_after_task
                         ):
                             # Validate local paths before invoking optional hooks; launch validates again after the hook.
-                            command(config, self.user_config)
+                            command(config, self.user_config, task=selected_task)
                             await self.run_user_scripts_before()
                         self.message = await run_with_busy_retry(
                             config,
                             self.user_config,
                             self.stages,
                             progress=self.show_progress,
+                            task=selected_task,
                         )
                 except TimeoutError:
                     if not deadline.expired():
