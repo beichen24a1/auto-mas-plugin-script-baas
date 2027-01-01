@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "beichen24a1" }]
 maintainers = [{ name = "beichen24a1" }]
 keywords = ["auto-mas-plugin", "auto-mas-id:baas_adapter"]
-dependencies = ["auto-mas-core==5.10.0b5"]
+dependencies = ["auto-mas-core==5.10.0b5", "psutil==7.0.0"]
 
 [project.urls]
 Repository = "https://github.com/beichen24a1/auto-mas-plugin-script-baas"
