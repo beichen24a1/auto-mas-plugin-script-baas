@@ -1,0 +1,15 @@
+{
+  "plugins.baas_adapter.config.info.label": "基本情報",
+  "plugins.baas_adapter.config.info.name.label": "名前",
+  "plugins.baas_adapter.config.info.enabled.label": "アカウントを有効にする",
+  "plugins.baas_adapter.config.info.proxy_status.label": "前回の成功",
+  "plugins.baas_adapter.config.info.last_result.label": "前回の結果",
+  "plugins.baas_adapter.config.info.tags.label": "タグ",
+  "plugins.baas_adapter.config.runtime.label": "BAAS Tauri",
+  "plugins.baas_adapter.config.runtime.executable.label": "BAAS 実行ファイル (baas-tauri.exe)",
+  "plugins.baas_adapter.config.runtime.timeout_minutes.label": "アカウントごとの制限時間（分）",
+  "plugins.baas_adapter.config.runtime.check_only.label": "設定のみ確認（ゲームを起動しない）",
+  "plugins.baas_adapter.config.job.label": "BAAS タスク",
+  "plugins.baas_adapter.config.job.profile.label": "プロファイル (config.json)",
+  "plugins.baas_adapter.config.job.task.label": "タスク ID（空欄でスケジュール実行）"
+}

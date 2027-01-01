@@ -1,0 +1,15 @@
+{
+  "plugins.baas_adapter.config.info.label": "General",
+  "plugins.baas_adapter.config.info.name.label": "Name",
+  "plugins.baas_adapter.config.info.enabled.label": "Enable account",
+  "plugins.baas_adapter.config.info.proxy_status.label": "Last success",
+  "plugins.baas_adapter.config.info.last_result.label": "Latest result",
+  "plugins.baas_adapter.config.info.tags.label": "Tags",
+  "plugins.baas_adapter.config.runtime.label": "BAAS Tauri",
+  "plugins.baas_adapter.config.runtime.executable.label": "BAAS executable (baas-tauri.exe)",
+  "plugins.baas_adapter.config.runtime.timeout_minutes.label": "Timeout per account (minutes)",
+  "plugins.baas_adapter.config.runtime.check_only.label": "Validate without starting the game",
+  "plugins.baas_adapter.config.job.label": "BAAS job",
+  "plugins.baas_adapter.config.job.profile.label": "Profile (config.json)",
+  "plugins.baas_adapter.config.job.task.label": "Task ID (blank for schedule)"
+}

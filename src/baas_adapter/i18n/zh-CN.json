@@ -1,0 +1,15 @@
+{
+  "plugins.baas_adapter.config.info.label": "基本信息",
+  "plugins.baas_adapter.config.info.name.label": "名称",
+  "plugins.baas_adapter.config.info.enabled.label": "启用账号",
+  "plugins.baas_adapter.config.info.proxy_status.label": "上次成功",
+  "plugins.baas_adapter.config.info.last_result.label": "最近结果",
+  "plugins.baas_adapter.config.info.tags.label": "账号标签",
+  "plugins.baas_adapter.config.runtime.label": "BAAS Tauri",
+  "plugins.baas_adapter.config.runtime.executable.label": "BAAS 主程序（baas-tauri.exe）",
+  "plugins.baas_adapter.config.runtime.timeout_minutes.label": "账号超时（分钟）",
+  "plugins.baas_adapter.config.runtime.check_only.label": "仅检查配置，不启动游戏",
+  "plugins.baas_adapter.config.job.label": "BAAS 任务",
+  "plugins.baas_adapter.config.job.profile.label": "配置档（config.json）",
+  "plugins.baas_adapter.config.job.task.label": "单项任务 ID（留空运行日程）"
+}

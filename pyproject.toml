@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-mas-baas-adapter"
+version = "2.0.0b1"
+description = "BAAS Tauri 专项托管与账号调度"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "beichen24a1" }]
+maintainers = [{ name = "beichen24a1" }]
+keywords = ["auto-mas-plugin", "auto-mas-id:baas_adapter"]
+dependencies = ["auto-mas-core==5.10.0b5"]
+
+[project.urls]
+Repository = "https://github.com/beichen24a1/auto-mas-plugin-script-baas"
+Documentation = "https://github.com/beichen24a1/auto-mas-plugin-script-baas#readme"
+Issues = "https://github.com/beichen24a1/auto-mas-plugin-script-baas/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+baas_adapter = ["i18n/*.json"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
